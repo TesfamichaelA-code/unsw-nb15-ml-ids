@@ -4,7 +4,7 @@ const path = require("path");
 const {
   Document, Packer, Paragraph, TextRun, HeadingLevel, AlignmentType, Table, TableRow, TableCell,
   WidthType, ShadingType, BorderStyle, ImageRun, PageBreak, LevelFormat, Footer, Header, PageNumber,
-  TableOfContents,
+  TableOfContents, ExternalHyperlink,
 } = require("docx");
 
 const ROOT = path.resolve(__dirname, "..");
@@ -28,6 +28,8 @@ const H1 = (t) => new Paragraph({ heading: HeadingLevel.HEADING_1, children: [ne
 const H2 = (t) => new Paragraph({ heading: HeadingLevel.HEADING_2, children: [new TextRun(t)] });
 const bullet = (x) => new Paragraph({ numbering: { reference: "bul", level: 0 }, spacing: { after: 60, line: 264 }, children: parts(x) });
 const numbered = (x) => new Paragraph({ numbering: { reference: "num", level: 0 }, spacing: { after: 80, line: 264 }, children: parts(x) });
+const REPO = "https://github.com/TesfamichaelA-code/unsw-nb15-ml-ids";
+const link = (text, url, o = {}) => new ExternalHyperlink({ link: url, children: [run(text, { color: "0563C1", underline: {}, ...o })] });
 const gap = () => new Paragraph({ spacing: { after: 120 }, children: [] });
 
 let figNo = 0;
@@ -55,8 +57,10 @@ function table(widths, header, rows, { size = 18, bold = [] } = {}) {
     width: { size: widths[i], type: WidthType.DXA }, borders,
     shading: { type: ShadingType.CLEAR, color: "auto", fill: head ? ACCENT : strong ? "EEF2F7" : "FFFFFF" },
     margins: { top: 60, bottom: 60, left: 100, right: 100 },
-    children: String(txt).split("\n").map((line) => new Paragraph({ spacing: { after: 0, line: 252 },
-      children: [run(line, { size, bold: head || strong, color: head ? "FFFFFF" : INK })] })),
+    children: Array.isArray(txt)
+      ? [new Paragraph({ spacing: { after: 0, line: 252 }, children: txt.map((x) => (typeof x === "string" ? run(x, { size }) : x)) })]
+      : String(txt).split("\n").map((line) => new Paragraph({ spacing: { after: 0, line: 252 },
+        children: [run(line, { size, bold: head || strong, color: head ? "FFFFFF" : INK })] })),
   });
   return new Table({ width: { size: widths.reduce((a, b) => a + b, 0), type: WidthType.DXA }, columnWidths: widths,
     rows: [new TableRow({ tableHeader: true, children: header.map((h, i) => mk(h, i, true, false)) }),
@@ -93,7 +97,7 @@ children.push(
     ["Dataset", "UNSW-NB15 official training (175,341 flows) and testing (82,332 flows) partitions; lecture practice on the Brazilian Malware dataset (50,181 files)"],
     ["Algorithms", "Random Forest, K-Nearest Neighbors, Multi-Layer Perceptron; Logistic Regression baseline"],
     ["Tools", "Python 3.14.4, Jupyter, scikit-learn 1.10.0, pandas 3.1.1, NumPy 2.5.5, matplotlib, seaborn, river 0.27.0"],
-    ["Deliverables", "This report. Code, executed notebooks, figures, screenshots and results: https://github.com/TesfamichaelA-code/unsw-nb15-ml-ids"],
+    ["Deliverables", ["This report. Code, executed notebooks, figures and results: ", link("github.com/TesfamichaelA-code/unsw-nb15-ml-ids", REPO, { size: 20 })]],
   ], { size: 20 }),
   new Paragraph({ children: [new PageBreak()] }),
   new Paragraph({ spacing: { after: 200 }, children: [run("Contents", { size: 32, bold: true, color: ACCENT })] }),
@@ -278,7 +282,7 @@ children.push(
   H2("9.4 Multi-class model: naming the attack family"),
   P("A second Random Forest with the same settings, but balanced class weights to counter the imbalance (19,844 Exploits against 127 Worms), was trained to predict the attack family directly."),
   ...shot(36, "Multi-class Random Forest: per-class precision, recall and F1 on the test set."),
-  ...fig("09_multiclass_cm.png", "Row-normalised confusion matrix of the multi-class Random Forest on the test set.", 560),
+  ...fig("09_multiclass_cm.png", "Row-normalised confusion matrix of the multi-class Random Forest on the test set.", 500),
   P("The multi-class model reaches 69.8% accuracy, macro F1 0.548 and weighted F1 0.747, much lower than binary detection. Generic (F1 0.928), Reconnaissance (0.834) and Exploits (0.791) are recognised well. DoS is mostly predicted as Exploits (recall 0.324). Analysis and Backdoor are found only about half the time or less (recall 0.37 and 0.51), and most flows predicted as those classes are wrong (precision 0.07 and 0.11). This matches the EDA, where PCA and the attack-family profiles showed Exploits, DoS, Analysis and Backdoor overlapping heavily: with flow statistics alone, these families are hard to tell apart. Balanced class weights raise recall on the rare classes (Shellcode 0.93, Worms 0.86) but pull 33% of normal flows into attack classes. In practice, the binary detector should raise the alert, and a family classifier should only suggest a label for the analyst."),
 );
 
@@ -295,40 +299,20 @@ children.push(
     ["Stability", "All candidates within 0.004 F1; smallest fold spread", "Poor with small k (F1 0.905 at k = 1)", "Largest fold-to-fold spread"],
   ], { size: 17 }),
   gap(),
-  P([B("Recommendation: Random Forest. "), run("It was selected by cross-validation, before the test set was seen, and it stayed within 0.005 F1 of the best test model. It is the fastest to train and predict, the most stable across settings and folds, and the only one of the three that explains its decisions, which an analyst needs before acting on an alert. KNN's prediction cost rules it out for live traffic. The MLP's small edge on the test set (0.005 F1) does not justify 17 times longer training and the loss of explainability.")]),
+  P([B("Recommendation: Random Forest. "), run("It was chosen by cross-validation before the test set was seen, it is the fastest and the most stable, and it is the only one of the three that explains its decisions, which an analyst needs before acting on an alert. KNN is too slow for live traffic, and the MLP's 0.005 F1 edge on the test set does not justify 17 times longer training and a black-box model.")]),
   P([B("Implications for a real IDS. "), run("A detection rate of 98% is good, but a false-positive rate of 25% would be unusable on a real network: 8,646 false alarms for 21,739 attacks in the test set alone. The results point to what must be done before deployment:")]),
   numbered([B("Train on the network the IDS will protect. "), run("The errors come from normal traffic that was rare in training. Adding normal traffic from the target network to the training data addresses the cause directly.")]),
   numbered([B("Keep learning. "), run("The malware practice showed streaming models (Adaptive Random Forest, drift detection) reaching about 95% where static models stalled at 88%. Periodic retraining or a drift detector should be part of the design.")]),
   numbered([B("Set the alert threshold on recent local traffic "), run("and pick it from an acceptable false-alarm budget, not a fixed 0.5. The high ROC-AUC (0.974) shows the ranking is good enough for this to work.")]),
   numbered([B("Use two stages. "), run("A binary detector raises the alert, and a family classifier only suggests the type, because families such as DoS and Exploits cannot be reliably separated from flow statistics.")]),
-  numbered([B("Evaluate honestly. "), run("Without de-duplication and a separate test partition, the scores would have stayed at the cross-validation level of about 0.93 and hidden the false-alarm problem.")]),
+  numbered([B("Evaluate honestly. "), run("Without de-duplication and a separate test set, scores would stay near 0.93 and hide the false alarms.")]),
 );
 
 // ---------- 11 conclusion ----------
 children.push(
   H1("11. Conclusion"),
-  P("Building on the Assignment 2 EDA, three machine-learning algorithms from the lecture were selected for intrusion detection on UNSW-NB15, each for a reason found in the data: Random Forest for threshold-like signals, KNN for the compact attack regions, and MLP for non-linear interactions. They were trained in leakage-free pipelines, tuned by cross-validation, and evaluated on the official test partition. All three detect about 97 to 98% of attacks and clearly beat a linear baseline. Random Forest is the best overall choice: best in cross-validation, nearly best on the test set, the fastest, and interpretable."),
-  P("The most useful result is the error analysis. The fall from F1 0.93 in cross-validation to 0.82 on the test set is not a modelling failure. It comes from a shift in the normal traffic: normal flows with a TTL pattern that was rare in training make up 90% of the false alarms. Together with the concept drift seen in the malware practice, this shows the central lesson of machine learning for security: a model reflects the traffic it was trained on, so it must be validated on separate data, explained, and kept up to date with the network it protects."),
-);
-
-// ---------- appendix ----------
-children.push(
-  H1("Appendix A. Code repository and reproduction"),
-  P([run("All code, the executed notebooks (also as HTML, readable in a browser without Python), the figures, the screenshots and the result tables are published at "), B("https://github.com/TesfamichaelA-code/unsw-nb15-ml-ids"), run(". The table lists what the repository contains.")]),
-  table([4300, 5338], ["Path in the repository", "Contents"], [
-    ["unsw_nb15_ml.ipynb / .html", "Executed UNSW-NB15 machine-learning notebook (all code and outputs)"],
-    ["build_notebook.py", "Script that generates the notebook"],
-    ["practice/05_models_practice.ipynb / .html", "Lecture notebook 05 run on brazilian-malware.csv"],
-    ["practice/06_evaluation_practice.ipynb / .html", "Lecture notebook 06 run on brazilian-malware.csv"],
-    ["practice/build_practice.py", "Script that makes the practice copies from the lecture notebooks"],
-    ["data/raw/UNSW_NB15_training-set.csv", "Official training partition, SHA-256 bec7dd5e…0648fa"],
-    ["data/raw/UNSW_NB15_testing-set.csv", "Official testing partition, SHA-256 734fe664…c0a559"],
-    ["results/", "Test metrics, CV metrics, best hyperparameters, per-family detection, TTL ablation, multi-class report (CSV/JSON)"],
-    ["figures/, screenshots/", "All charts and notebook cell screenshots used in this report"],
-    ["UNSW-NB15_ML_Report.pdf, report/", "This report and the script that builds it"],
-  ], { size: 18 }),
-  gap(),
-  P([run("To reproduce: "), C("pip install -r requirements.txt"), run(", then "), C("python build_notebook.py"), run(" and "), C("jupyter nbconvert --to notebook --execute --inplace unsw_nb15_ml.ipynb"), run(" (about 8 minutes on 12 CPU cores). All random seeds are fixed (42), so the metrics in this report are reproduced exactly; only timings vary with the machine.")]),
+  P("Building on the Assignment 2 EDA, three machine-learning algorithms from the lecture were selected for intrusion detection on UNSW-NB15, each for a reason found in the data: Random Forest for threshold-like signals, KNN for the compact attack regions, and MLP for non-linear interactions. Trained in leakage-free pipelines and tuned by cross-validation, all three detect about 97 to 98% of attacks and clearly beat a linear baseline. Random Forest is the best overall choice: best in cross-validation, nearly best on the test set, the fastest, and interpretable."),
+  P("The most useful result is the error analysis: the fall from F1 0.93 in cross-validation to 0.82 on the test set comes from a shift in the normal traffic, not from the models, since normal flows with a TTL pattern that was rare in training cause 90% of the false alarms. As the malware practice also showed, a security model reflects the traffic it was trained on, so it must be validated on separate data, explained, and kept up to date."),
 );
 
 const doc = new Document({
