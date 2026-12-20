@@ -1,0 +1,28 @@
+{
+  "best_params": {
+    "Random Forest": {
+      "n_estimators": 100,
+      "min_samples_leaf": 4,
+      "max_features": 0.3,
+      "max_depth": null,
+      "class_weight": null
+    },
+    "KNN": {
+      "n_neighbors": 25,
+      "p": 1,
+      "weights": "uniform"
+    },
+    "MLP": {
+      "learning_rate_init": 0.003,
+      "hidden_layer_sizes": [
+        256,
+        128,
+        64
+      ],
+      "batch_size": 128,
+      "alpha": 0.001
+    }
+  },
+  "best_model": "Random Forest",
+  "cv_tuned_threshold": 0.5000000000000002
+}

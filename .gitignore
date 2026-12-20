@@ -1,0 +1,14 @@
+# Brazilian Malware data (160 MB CSV, over GitHub's file limit) - see README
+datasets/
+practice/datasets
+brazilian-malware.zip
+# lecture notebooks provided by the course (practice copies are in practice/)
+05_models.ipynb
+06_evaluation.ipynb
+# report build dependencies
+report/node_modules/
+report/package-lock.json
+# python / jupyter
+__pycache__/
+.ipynb_checkpoints/
+.venv/
